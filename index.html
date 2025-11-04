@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Galeri Foto Sederhana</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b1320;
+      color: #f0f0f0;
+      margin: 0;
+      padding: 10px;
+      text-align: center;
+    }
+    h1 { font-size: 20px; }
+    input[type=file] {
+      margin: 10px 0;
+      background: #1e293b;
+      color: white;
+      border: none;
+      padding: 8px;
+      border-radius: 6px;
+    }
+    .gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .gallery img {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: 0.2s;
+    }
+    .gallery img:hover {
+      border-color: #60a5fa;
+    }
+    /* Viewer modal */
+    .viewer {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    .viewer img {
+      max-width: 90%;
+      max-height: 80%;
+      transform-origin: center center;
+      touch-action: none;
+    }
+    .close-btn {
+      margin-top: 12px;
+      padding: 8px 12px;
+      background: #1e293b;
+      border: none;
+      color: white;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Galeri Foto Sederhana</h1>
+  <input type="file" id="fileInput" accept="image/*" multiple>
+  <div class="gallery" id="gallery"></div>
+
+  <!-- Viewer -->
+
+  <div class="viewer" id="viewer">
+    <img id="viewerImg" src="">
+    <button class="close-btn" id="closeBtn">Tutup</button>
+  </div>
+
+  <script>
+    const input = document.getElementById('fileInput');
+    const gallery = document.getElementById('gallery');
+    const viewer = document.getElementById('viewer');
+    const viewerImg = document.getElementById('viewerImg');
+    const closeBtn = document.getElementById('closeBtn');
+
+    input.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = document.createElement('img');
+          img.src = reader.result;
+          img.onclick = () => openViewer(img.src);
+          gallery.appendChild(img);
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+
+    function openViewer(src) {
+      viewerImg.src = src;
+      viewer.style.display = 'flex';
+      scale = 1;
+      translate = {x:0, y:0};
+      applyTransform();
+    }
+
+    closeBtn.onclick = () => viewer.style.display = 'none';
+
+    // Zoom & Pan
+    let scale = 1, translate = {x:0, y:0};
+    let isDragging = false, startX = 0, startY = 0;
+
+    viewerImg.addEventListener('wheel', e => {
+      e.preventDefault();
+      scale += e.deltaY < 0 ? 0.1 : -0.1;
+      scale = Math.max(0.5, Math.min(5, scale));
+      applyTransform();
+    }, { passive: false });
+
+    viewerImg.addEventListener('mousedown', e => {
+      isDragging = true;
+      startX = e.clientX - translate.x;
+      startY = e.clientY - translate.y;
+    });
+    window.addEventListener('mouseup', () => isDragging = false);
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      translate.x = e.clientX - startX;
+      translate.y = e.clientY - startY;
+      applyTransform();
+    });
+
+    // Touch zoom (pinch)
+    let pinchStart = null;
+    viewerImg.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) {
+        const [a,b] = e.touches;
+        pinchStart = { dist: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), scale };
+      }
+    });
+    viewerImg.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && pinchStart) {
+        e.preventDefault();
+        const [a,b] = e.touches;
+        const dist = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+        scale = Math.min(5, Math.max(0.5, pinchStart.scale * (dist / pinchStart.dist)));
+        applyTransform();
+      }
+    }, { passive: false });
+
+    function applyTransform() {
+      viewerImg.style.transform = `translate(${translate.x}px, ${translate.y}px) scale(${scale})`;
+    }
+  </script>
+
+</body>
+</html>
